@@ -49,9 +49,21 @@ class Index:
         self.ids = list(docs)
         self.postings = defaultdict(list)
         lengths = []
-        for i, doc in enumerate(docs.values()):
-            body = Counter(tokens(doc["text"]))
-            title = Counter(tokens(doc.get("title", "")))
+        for i, (doc_id, doc) in enumerate(docs.items()):
+            if "text" not in doc:
+                raise ValueError(f"document {doc_id!r} is missing field 'text'")
+            body_text = doc["text"]
+            if not isinstance(body_text, str):
+                raise TypeError(
+                    f"document {doc_id!r} field 'text' must be a string"
+                )
+            title_text = doc.get("title", "")
+            if not isinstance(title_text, str):
+                raise TypeError(
+                    f"document {doc_id!r} field 'title' must be a string"
+                )
+            body = Counter(tokens(body_text))
+            title = Counter(tokens(title_text))
             lengths.append(sum(body.values()) + sum(title.values()))
             for term in body.keys() | title.keys():
                 self.postings[term].append((i, body[term], title[term]))
@@ -69,6 +81,8 @@ class Index:
         return self.top(self.prepare(text), recipe, k)
 
     def prepare(self, text):
+        if not isinstance(text, str):
+            raise TypeError("query must be a string")
         terms = [
             self.postings[t] for t in dict.fromkeys(tokens(text)) if t in self.postings
         ]

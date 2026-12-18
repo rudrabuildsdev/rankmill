@@ -28,6 +28,29 @@ class RankingTests(unittest.TestCase):
             self.assertEqual(index.search("cat"), [])
             self.assertEqual(index.search("cat", k=0), [])
 
+    def test_index_rejects_invalid_document_text_fields(self):
+        invalid = [
+            ({"doc-7": {"title": "cat"}}, ValueError, "doc-7.*text"),
+            ({"doc-8": {"text": 123}}, TypeError, "doc-8.*text"),
+            ({"doc-9": {"text": "cat", "title": None}}, TypeError, "doc-9.*title"),
+        ]
+        for docs, error, message in invalid:
+            with self.subTest(docs=docs):
+                with self.assertRaisesRegex(error, message):
+                    Index(docs)
+
+        # A missing title is optional and remains equivalent to an empty title.
+        self.assertEqual(Index({"a": {"text": "cat"}}).search("cat"), ["a"])
+
+    def test_search_and_prepare_reject_non_string_queries(self):
+        index = Index({"a": {"text": "cat"}})
+        for query in (None, b"cat", 123):
+            with self.subTest(query=query):
+                with self.assertRaisesRegex(TypeError, "query must be a string"):
+                    index.search(query)
+                with self.assertRaisesRegex(TypeError, "query must be a string"):
+                    index.prepare(query)
+
     def test_recipe_rejects_invalid_values(self):
         invalid = [
             ({"k1": float("nan")}, "k1"),
